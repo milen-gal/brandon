@@ -1,0 +1,19 @@
+{
+  "name": "brandon-ui",
+  "version": "1.0.0",
+  "description": "Put your brand on your UI: turn brand colors into a full design-system color palette and tokens (DTCG JSON, CSS variables, Tailwind v4).",
+  "bin": { "brandon-ui": "scripts/generate.js" },
+  "main": "scripts/color-engine.js",
+  "files": ["scripts/color-engine.js", "scripts/generate.js", "assets/", "SKILL.md", "README.md", "LICENSE"],
+  "scripts": {
+    "build:pages": "node scripts/build-pages.js",
+    "demo": "node scripts/generate.js --primary \"#1F3A5F\" --secondary \"#E85D3F\" --tertiary \"#F2C14E\" --categories 8 --out demo"
+  },
+  "engines": { "node": ">=18" },
+  "keywords": ["design-tokens", "color", "palette", "oklch", "tailwind", "shadcn", "design-system", "accessibility", "wcag"],
+  "author": "Milen Galabov (https://milengalabov.com)",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/milen-gal/brandon.git" },
+  "homepage": "https://github.com/milen-gal/brandon#readme",
+  "funding": "https://ko-fi.com/YOUR-KOFI-NAME"
+}

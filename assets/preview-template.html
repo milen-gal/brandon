@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brandon: put your brand on your UI</title>
+<meta name="claude:search" content="Brandon, an interactive color system generator that turns two or three brand hex colors into a full design-system palette. It suggests brand-tuned error, warning, success, info and neutral colors, builds 50 to 950 shade scales in OKLCH with contrast checks, previews them on light and dark UI, and exports design tokens as DTCG JSON, CSS variables or a Tailwind theme. Similar to a palette generator or theme builder.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0f12);--soft:light-dark(#f4f4f2,#17181c);--ink:light-dark(#141519,#eeeef0);--mute:light-dark(#5d5f66,#a3a5ad);--line:light-dark(#e3e3e0,#2a2c32);--brand:#1f3a5f;--on-brand:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;letter-spacing:-.01em;margin:0}
+h2{font-size:22px;line-height:1.15}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+section{padding:36px 0;border-top:1px solid var(--line)}
+.lede{color:var(--mute);margin:6px 0 18px;max-width:68ch}
+button,input,select{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+pre,.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--brand);color:var(--on-brand);padding:40px 0 34px}
+.top h1{font-size:clamp(30px,5vw,48px);line-height:1.05}
+.logo{font:600 18px Outfit,Inter,sans-serif;letter-spacing:-.01em;margin-bottom:14px;opacity:.9}.logo b{font-weight:600;opacity:.6}
+.top p{margin:10px 0 26px;max-width:60ch;opacity:.88;font-size:16px}
+.brandrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.bfield{background:rgba(255,255,255,.96);color:#141519;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center}
+.bfield label{display:block;font-size:13px;color:#5d5f66}
+.bfield input[type=text]{width:100%;border:0;background:none;font-size:16px;font-weight:600;padding:0;font-family:Inter,monospace}
+.bfield input[type=text]:focus{outline:none}
+.bfield input[type=color]{width:40px;height:40px;border:0;border-radius:9px;padding:0;background:none;cursor:pointer;flex:none}
+.bfield input[type=color]::-webkit-color-swatch-wrapper{padding:0}.bfield input[type=color]::-webkit-color-swatch{border:1px solid rgba(0,0,0,.15);border-radius:9px}
+.bfield.off{opacity:.55}
+.bfield{position:relative}.bfield .x{position:absolute;top:2px;right:2px;border:0;background:none;font-size:18px;line-height:1;color:#5d5f66;cursor:pointer;width:36px;height:36px;border-radius:8px}.bfield .x:hover{background:#0000000d}
+.err{color:#b3261e;font-size:13px;min-height:1em;margin-top:6px}
+.top .err{color:var(--on-brand);opacity:.9}
+.bnote{background:rgba(255,255,255,.96);color:#5a3a00;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:8px;max-width:820px}.bnote b{font-weight:600}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="logo">brand<b>on</b></div>
+    <h1>Put your brand on your UI</h1>
+    <p>Enter your brand colors. Functional colors and neutrals are tuned to their hue and intensity, then every color gets a 50–950 scale. Adjust anything, then copy the tokens.</p>
+    <div class="brandrow" id="brandrow"></div>
+    <div class="err" id="brandErr"></div>
+    <div id="brandNotes"></div>
+  </div>
+</header>
+
+<style>
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.cards{display:grid;gap:12px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--bg)}
+.chead{display:flex;align-items:center;gap:12px}
+.chip{width:44px;height:44px;border-radius:10px;flex:none;border:1px solid rgba(0,0,0,.08)}
+.chead h3{font-size:17px}
+.chead .meta{font-size:13px;color:var(--mute)}
+.reset{margin-left:auto;border:1px solid var(--line);background:none;border-radius:8px;padding:0 12px;min-height:36px;cursor:pointer;font-size:13px}
+.reset[hidden]{display:none}
+.why{font-size:14px;color:var(--mute);margin:10px 0 6px}
+.hint{font-size:13px;background:light-dark(#fff4e5,#3a2a12);color:light-dark(#6b4100,#ffd79a);border-radius:8px;padding:7px 10px;margin:6px 0}
+.hint b{font-weight:600}
+.flag{font-size:13px;background:light-dark(#fff4e5,#3a2a12);color:light-dark(#7a4a00,#ffd79a);border-radius:8px;padding:6px 10px;margin:6px 0}
+.slider{display:grid;grid-template-columns:64px minmax(0,1fr) 52px;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
+.slider output{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+input[type=range]{width:100%;height:44px;background:none;-webkit-appearance:none;appearance:none}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:var(--track,var(--line))}
+input[type=range]::-moz-range-track{height:8px;border-radius:8px;background:var(--track,var(--line))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #141519;margin-top:-7px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #141519}
+select{border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:40px;padding:0 10px;font-size:16px}
+</style>
+<section>
+  <div class="wrap grid2">
+    <div>
+      <h2>Suggested functional colors</h2>
+      <p class="lede">Each suggestion explains its choice. Drag hue or intensity to adjust; the scales and previews update live.</p>
+      <div class="cards" id="cards"></div>
+    </div>
+    <div>
+      <h2>On real UI</h2>
+      <p class="lede">Your brand colors on buttons, alerts, badges and fields, in light and dark mode.</p>
+      <div class="cvd">
+        <div class="seg cvdseg" role="group" aria-label="Simulate color vision" id="cvdSeg"></div>
+        <div id="cvdReport"></div>
+      </div>
+      <div id="preview"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.catctl{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;margin-bottom:16px}
+.catctl .slider{min-width:260px;flex:1;max-width:420px}
+.catseg button{color:var(--ink)}
+.catgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:start}
+@media(max-width:900px){.catgrid{grid-template-columns:minmax(0,1fr)}}
+.catlist{display:grid;gap:8px}
+.cat{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.cat .chip{width:32px;height:32px;border-radius:8px}
+.cat b{font-weight:600}.cat small{display:block;color:var(--mute);font-size:12px}
+.cat .hint{margin:6px 0 0}
+.cat .good{font-size:13px;color:light-dark(#1d5e30,#a6e3b5);margin-top:4px}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;min-height:44px;cursor:pointer}.chk input{width:20px;height:20px;accent-color:var(--ink)}
+.catoff{color:var(--mute);font-size:14px;border:1px dashed var(--line);border-radius:12px;padding:16px}
+[data-cvd=protanopia] #cats{filter:url(#f-protanopia)}[data-cvd=deuteranopia] #cats{filter:url(#f-deuteranopia)}
+[data-cvd=tritanopia] #cats{filter:url(#f-tritanopia)}[data-cvd=grayscale] #cats{filter:url(#f-grayscale)}
+</style>
+<section>
+  <div class="wrap">
+    <h2>Category colors</h2>
+    <p class="lede">Extra hues for tags, labels and chart series, spread evenly around the wheel from your primary, or starting from all your brand colors. They share one intensity and follow each hue's natural lightness, so amber looks like amber and none shouts louder than the others. They're ordered so neighbors differ most.</p>
+    <div class="catctl">
+      <div class="seg catseg" role="group" aria-label="Number of category colors" id="catSeg"></div>
+      <label class="chk"><input type="checkbox" id="catBrand"> Start from brand colors</label>
+      <div class="slider"><label for="catRot">Rotate</label><input type="range" id="catRot" min="-180" max="180" step="1" value="0"><output id="catRotO">0°</output></div>
+      <div class="slider"><label for="catC">Intensity</label><input type="range" id="catC" min="0.06" max="0.22" step="0.005" value="0.14"><output id="catCO">0.140</output></div>
+    </div>
+    <div id="cats"></div>
+  </div>
+</section>
+
+<style>
+.pvhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;margin-bottom:8px}
+.seg{display:flex;align-items:center;gap:4px}.seg span{margin-right:4px}
+.seg button{border:1px solid currentColor;background:none;color:inherit;border-radius:999px;padding:0 12px;min-height:32px;font-size:12px;cursor:pointer;opacity:.75}
+.seg button[aria-pressed=true]{opacity:1;background:rgba(127,127,127,.28);font-weight:600}
+.a11y{font-size:13px;color:var(--mute);border-left:3px solid var(--line);padding:2px 0 2px 12px;margin-top:10px}.a11y p{margin:4px 0 0}.a11y b{color:var(--ink);font-weight:600}
+.cvd{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+.cvdseg{flex-wrap:wrap;font-size:13px;color:var(--mute);margin-bottom:8px}
+.cvdseg button{color:var(--ink)}
+.cvdrow{display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid var(--line)}
+.cvdrow:first-child{border-top:0}
+.pair{display:flex;flex:none}.pair i{width:16px;height:16px;border-radius:4px;display:block}.pair i+i{margin-left:-4px;outline:2px solid var(--bg)}
+.st{margin-left:auto;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.st.distinct{background:light-dark(#e6f4ea,#173a22);color:light-dark(#1d5e30,#a6e3b5)}
+.st.similar{background:light-dark(#fff4e5,#3a2a12);color:light-dark(#7a4a00,#ffd79a)}
+.st.hard{background:light-dark(#fde8e8,#451a1a);color:light-dark(#8a1c1c,#ffb4b4)}
+.cvdtip{font-size:13px;color:var(--mute);margin:8px 0 0}
+[data-cvd=protanopia] :is(#preview,#scales,#cards .chip,.pair){filter:url(#f-protanopia)}
+[data-cvd=deuteranopia] :is(#preview,#scales,#cards .chip,.pair){filter:url(#f-deuteranopia)}
+[data-cvd=tritanopia] :is(#preview,#scales,#cards .chip,.pair){filter:url(#f-tritanopia)}
+[data-cvd=grayscale] :is(#preview,#scales,#cards .chip,.pair){filter:url(#f-grayscale)}
+.scale{margin-bottom:22px}
+.scale h3{font-size:16px;margin-bottom:8px;display:flex;gap:10px;align-items:baseline}
+.scale h3 span{font:13px Inter,sans-serif;color:var(--mute)}
+.ramp{display:grid;grid-template-columns:repeat(11,minmax(74px,1fr));gap:4px;overflow-x:auto;padding-bottom:4px}
+.sw{border-radius:8px;padding:9px 8px 8px;min-height:92px;display:flex;flex-direction:column;justify-content:space-between;font-size:12px;position:relative;border:1px solid rgba(0,0,0,.05)}
+.sw b{font-size:13px;font-weight:600}
+.sw .hx{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.sw .cr{font-size:12px;opacity:.9}
+.sw.anchor{outline:2px solid var(--ink);outline-offset:2px}
+.sw.anchor::after{content:"brand";position:absolute;top:8px;right:7px;font-size:11px;font-weight:600}
+.legend{font-size:13px;color:var(--mute);margin:-6px 0 18px}
+</style>
+<section>
+  <div class="wrap">
+    <h2>Scales, 50 to 950</h2>
+    <p class="lede">Each step shows its hex and the WCAG contrast of the text drawn on it. Outlined swatches are your brand colors, kept exactly as given.</p>
+    <div id="scales"></div>
+  </div>
+</section>
+
+<style>
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:0 16px;min-height:44px;cursor:pointer;font-size:14px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.codebox{position:relative}
+.codebox pre{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0;max-height:420px;font:13px/1.5 ui-monospace,Menlo,monospace}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 0;align-items:center}
+.btn{border:0;background:var(--ink);color:var(--bg);border-radius:10px;padding:0 18px;min-height:44px;cursor:pointer;font-weight:600}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+.copied{font-size:13px;color:var(--mute)}
+</style>
+<section>
+  <div class="wrap">
+    <h2>Export tokens</h2>
+    <p class="lede">Primitive color tokens, ready to map onto semantic tokens in Figma or code. DTCG JSON imports into Tokens Studio; the Tailwind block works with Tailwind v4 and shadcn/ui projects.</p>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="codebox"><pre id="code"></pre></div>
+    <div class="actions">
+      <button class="btn" id="copyBtn" type="button">Copy</button>
+      <button class="btn ghost" id="dlBtn" type="button" hidden>Download file</button>
+      <button class="btn ghost" id="copySettings" type="button">Copy settings for Claude</button>
+      <span class="copied" id="copied" aria-live="polite"></span>
+    </div>
+  </div>
+</section>
+
+<style>
+.foot{border-top:1px solid var(--line);padding:28px 0 40px;font-size:14px;color:var(--mute)}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.foot a{color:var(--ink)}
+.foot .kofi{margin-left:auto;background:var(--ink);color:var(--bg);text-decoration:none;border-radius:999px;padding:10px 16px;font-weight:600}
+</style>
+<footer class="foot">
+  <div class="wrap">
+    <span><b style="color:var(--ink)">Brandon</b> <span id="ver"></span> · made by <a id="lnkAuthor" href="https://milengalabov.com">Milen Galabov</a></span>
+    <a id="lnkRepo" href="https://github.com/milen-gal/brandon">Open source on GitHub</a>
+    <a class="kofi" id="lnkKofi" href="https://ko-fi.com/">Buy me a coffee</a>
+  </div>
+</footer>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="f-protanopia" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.152286 1.052583 -0.204868 0 0  0.114503 0.786281 0.099216 0 0  -0.003882 -0.048116 1.051998 0 0  0 0 0 1 0"/></filter>
+  <filter id="f-deuteranopia" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.367322 0.860646 -0.227968 0 0  0.280085 0.672501 0.047413 0 0  -0.01182 0.04294 0.968881 0 0  0 0 0 1 0"/></filter>
+  <filter id="f-tritanopia" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="1.255528 -0.076749 -0.178779 0 0  -0.078411 0.930809 0.147602 0 0  0.004733 0.691367 0.3039 0 0  0 0 0 1 0"/></filter>
+  <filter id="f-grayscale" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/></filter>
+</svg>
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+window.__BRANDON__ = { version: '1.0.0', author: 'https://milengalabov.com', repo: 'https://github.com/milen-gal/brandon', kofi: 'https://ko-fi.com/YOUR-KOFI-NAME' };
+window.__CONFIG__ = /*__CONFIG__*/{"brand":{"primary":"#1f3a5f","secondary":"#e85d3f","tertiary":"#f2c14e"},"overrides":{}};
+</script>
+<script>
+{
+  const E = window.ColorEngine;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const cfg = window.__CONFIG__ || {};
+  const FIELDS = [
+    { key: 'primary', label: 'Primary', required: true },
+    { key: 'secondary', label: 'Secondary' },
+    { key: 'tertiary', label: 'Tertiary' },
+    { key: 'light', label: 'Light neutral' },
+    { key: 'dark', label: 'Dark neutral' },
+  ];
+  const FKEYS = ['error', 'warning', 'success', 'info'];
+  let state = { brand: { ...(cfg.brand || {}) }, overrides: JSON.parse(JSON.stringify(cfg.overrides || {})), tab: 'tailwind', btnText: { light: 'auto', dark: 'auto', ...(cfg.btnText || {}) }, cvd: 'typical', categories: { count: 0, ...(cfg.categories || {}) } };
+  let pal = null;
+
+  // ---------- Brand inputs ----------
+  function renderBrand() {
+    $('brandrow').innerHTML = FIELDS.map((f) => {
+      const v = E.normalizeHex(state.brand[f.key] || '');
+      return `<div class="bfield${v ? '' : ' off'}">
+        <input type="color" id="pick-${f.key}" value="${v || '#cccccc'}" aria-label="${f.label} color picker">
+        <div style="flex:1"><label for="hex-${f.key}">${f.label}</label>
+        <input type="text" id="hex-${f.key}" value="${v || ''}" placeholder="${f.required ? '#hex' : 'optional'}" style="padding-right:${f.required ? 0 : 26}px" autocomplete="off" spellcheck="false"></div>
+        ${!f.required && v ? `<button class="x" type="button" data-clear="${f.key}" aria-label="Remove ${f.label}">×</button>` : ''}
+      </div>`;
+    }).join('');
+  }
+  $('brandrow').addEventListener('input', (e) => {
+    const t = e.target, [kind, key] = t.id.split('-');
+    if (kind === 'pick') { state.brand[key] = t.value; $('hex-' + key).value = t.value; t.closest('.bfield').classList.remove('off'); update(true); }
+    if (kind === 'hex') {
+      const v = E.normalizeHex(t.value);
+      if (v) { state.brand[key] = v; $('pick-' + key).value = v; t.closest('.bfield').classList.remove('off'); update(true); }
+      else if (!t.value.trim() && key !== 'primary') { delete state.brand[key]; update(true); }
+    }
+  });
+  $('brandrow').addEventListener('change', () => renderBrand());
+  $('brandrow').addEventListener('click', (e) => {
+    const k = e.target.dataset && e.target.dataset.clear;
+    if (k) { delete state.brand[k]; renderBrand(); update(true); }
+  });
+
+  // ---------- Functional cards ----------
+  const hueTrack = (c) => `linear-gradient(90deg,${[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360].map((h) => E.oklchToHex({ l: 0.68, c: Math.min(c, 0.15), h })).join(',')})`;
+  const chromaTrack = (h) => `linear-gradient(90deg,${[0.04, 0.1, 0.16, 0.22, 0.28].map((c) => E.oklchToHex({ l: 0.62, c, h })).join(',')})`;
+
+  const notesHtml = (list) => (list || []).map((t) => `<div class="hint"><b>Heads-up:</b> ${esc(t)}</div>`).join('');
+  function renderCards() {
+    const cards = FKEYS.map((k) => {
+      const f = pal.functional[k];
+      const s500 = pal.scales[k][5].hex;
+      return `<div class="card" id="card-${k}">
+        <div class="chead"><div class="chip" id="chip-${k}" style="background:${s500}"></div>
+          <div><h3>${f.label}</h3><div class="meta" id="meta-${k}">${esc(E.hueName(f.h))} · ${s500}</div></div>
+          <button class="reset" type="button" data-reset="${k}" ${f.overridden ? '' : 'hidden'}>Reset</button></div>
+        <p class="why" id="why-${k}">${esc(f.reason)}</p>
+        ${f.flag ? `<div class="flag">Close to a brand hue: keep these states clearly labelled.</div>` : ''}
+        <div id="notes-${k}">${notesHtml(f.notes)}</div>
+        <div class="slider"><label for="h-${k}">Hue</label><input type="range" id="h-${k}" min="0" max="359" step="1" value="${Math.round(f.h)}" style="--track:${hueTrack(f.c)}"><output id="ho-${k}">${Math.round(f.h)}°</output></div>
+        <div class="slider"><label for="c-${k}">Intensity</label><input type="range" id="c-${k}" min="0.04" max="0.28" step="0.005" value="${f.c}" style="--track:${chromaTrack(f.h)}"><output id="co-${k}">${f.c.toFixed(3)}</output></div>
+      </div>`;
+    });
+    const n = pal.neutral;
+    const opts = [['primary', 'Primary'], ['secondary', 'Secondary'], ['tertiary', 'Tertiary'], ['none', 'Pure gray']]
+      .filter(([v]) => v === 'none' || pal.roles.some((r) => r.role === v))
+      .map(([v, l]) => `<option value="${v}" ${n.hueFrom === v ? 'selected' : ''}>${l}</option>`).join('');
+    cards.push(`<div class="card" id="card-neutral">
+      <div class="chead"><div class="chip" id="chip-neutral" style="background:linear-gradient(90deg,${pal.scales.neutral[2].hex},${pal.scales.neutral[5].hex},${pal.scales.neutral[9].hex})"></div>
+        <div><h3>Neutral</h3><div class="meta">Surfaces, text, borders</div></div>
+        <button class="reset" type="button" data-reset="neutral" ${n.overridden ? '' : 'hidden'}>Reset</button></div>
+      <p class="why">${esc(n.reason)}${pal.light || pal.dark ? ' Your light and dark brand neutrals are kept exactly in the scale.' : ''}</p>
+      <div id="notes-neutral">${notesHtml(n.notes)}</div>
+      <div class="slider"><label for="nt">Tint</label><input type="range" id="nt" min="0" max="0.04" step="0.001" value="${n.c}"><output id="nto">${n.c.toFixed(3)}</output></div>
+      <div class="slider"><label for="nh">Tint from</label><select id="nh" style="grid-column:span 2">${opts}</select></div>
+    </div>`);
+    $('cards').innerHTML = cards.join('');
+  }
+  $('cards').addEventListener('input', (e) => {
+    const t = e.target, [kind, k] = t.id.split('-');
+    if (kind === 'h' || kind === 'c') {
+      const o = (state.overrides[k] = state.overrides[k] || {});
+      o.h = +$('h-' + k).value; o.c = +$('c-' + k).value;
+      $('ho-' + k).textContent = Math.round(o.h) + '°'; $('co-' + k).textContent = o.c.toFixed(3);
+      $('h-' + k).style.setProperty('--track', hueTrack(o.c)); $('c-' + k).style.setProperty('--track', chromaTrack(o.h));
+      update(false);
+      const s500 = pal.scales[k][5].hex;
+      $('chip-' + k).style.background = s500; $('meta-' + k).textContent = E.hueName(o.h) + ' · ' + s500;
+      document.querySelector(`[data-reset="${k}"]`).hidden = false;
+      FKEYS.forEach((j) => { $('notes-' + j).innerHTML = notesHtml(pal.functional[j].notes); });
+      $('why-' + k).textContent = pal.functional[k].reason;
+    }
+    if (t.id === 'nt' || t.id === 'nh') {
+      state.overrides.neutral = { c: +$('nt').value, hueFrom: $('nh').value };
+      $('nto').textContent = (+$('nt').value).toFixed(3);
+      update(false);
+      $('chip-neutral').style.background = `linear-gradient(90deg,${pal.scales.neutral[2].hex},${pal.scales.neutral[5].hex},${pal.scales.neutral[9].hex})`;
+      document.querySelector('[data-reset="neutral"]').hidden = false;
+      $('notes-neutral').innerHTML = notesHtml(pal.neutral.notes);
+    }
+  });
+  $('cards').addEventListener('click', (e) => {
+    const k = e.target.dataset && e.target.dataset.reset;
+    if (k) { delete state.overrides[k]; update(true); }
+  });
+
+  // ---------- Scales ----------
+  const NAMES = { primary: 'Primary', secondary: 'Secondary', tertiary: 'Tertiary', neutral: 'Neutral', error: 'Error', warning: 'Warning', success: 'Success', info: 'Info' };
+  function renderScales() {
+    const catNames = Object.fromEntries((pal.categories || []).map((c, i) => [c.key, ['Category ' + (i + 1), c.name]]));
+    $('scales').innerHTML = Object.keys(NAMES).filter((k) => pal.scales[k]).concat(Object.keys(catNames)).map((k) => {
+      const sc = pal.scales[k];
+      const title = catNames[k] ? catNames[k][0] : NAMES[k];
+      const sub = catNames[k] ? catNames[k][1] : pal.anchors[k] ? `brand at ${pal.anchors[k]}` : k === 'neutral' ? 'tinted gray' : E.hueName(pal.functional[k].h);
+      return `<div class="scale"><h3>${title} <span>${esc(sub)}</span></h3><div class="ramp">${sc.map((s) => {
+        const white = s.textOn === '#ffffff', ratio = white ? s.contrastWhite : s.contrastBlack;
+        const grade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : ratio >= 3 ? 'AA large' : '—';
+        return `<div class="sw${s.anchor ? ' anchor' : ''}" style="background:${s.hex};color:${s.textOn}" title="${title} ${s.step}: ${s.hex}, ${E.fmtOklch(s.oklch)}">
+          <b>${s.step}</b><div><div class="hx">${s.hex}</div><div class="cr">${ratio.toFixed(1)} ${grade}</div></div></div>`;
+      }).join('')}</div></div>`;
+    }).join('');
+  }
+
+  // ---------- Preview ----------
+  const S = (k, step) => pal.scales[k].find((s) => s.step === step);
+  const brandSwatch = (role) => (pal.scales[role] ? pal.scales[role].find((s) => s.anchor) : null);
+  const btnCss = 'border-radius:8px;padding:8px 14px;font-weight:600;font-size:14px;display:inline-block';
+  function renderPreview() {
+    const alerts = [
+      ['error', 'Payment failed', 'Your card was declined. Update your billing details to keep your plan.'],
+      ['warning', 'Storage almost full', 'You have used 92% of your workspace storage.'],
+      ['success', 'Changes saved', 'Your brand settings were published to all projects.'],
+      ['info', 'New version available', 'Version 2.4 adds semantic tokens and dark mode.'],
+    ];
+    const icon = { error: '!', warning: '!', success: '✓', info: 'i' };
+    const toggle = (mode) => `<div class="seg" role="group" aria-label="${mode} mode button text">
+      <span>Button text</span>${['auto', 'light', 'dark'].map((t) => `<button type="button" data-bt="${mode}:${t}" aria-pressed="${state.btnText[mode] === t}">${{ auto: 'Auto', light: 'White', dark: 'Dark' }[t]}</button>`).join('')}</div>`;
+    function panel(dark) {
+      const mode = dark ? 'dark' : 'light';
+      const so = E.solidRoles(pal, mode, state.btnText[mode]);
+      const best = (hex) => (E.contrast(hex, '#ffffff') >= 4.5 ? '#ffffff' : pal.scales.neutral[10].hex);
+      const accents = () => {
+        const parts = [];
+        const sec = pal.scales.secondary, ter = pal.scales.tertiary;
+        if (sec) {
+          const brand = sec.find((x) => x.anchor).hex;
+          const cbg = dark ? tint('secondary', 0.12) : S('secondary', 50).hex;
+          const mark = E.contrast(brand, cbg) >= 3 ? brand : (dark ? S('secondary', 400).hex : S('secondary', 600).hex);
+          parts.push(`<div style="background:${cbg};border:1px solid ${dark ? tint('secondary', 0.35) : S('secondary', 200).hex};border-radius:10px;padding:12px 14px;display:flex;gap:10px">
+            <span style="font:700 34px/0.9 Georgia,serif;color:${mark}">“</span>
+            <div><div style="font-size:14px">Setup took an afternoon instead of a sprint.</div><div style="font-size:12px;color:${mute};margin-top:2px">Customer story · secondary</div></div></div>`);
+        }
+        if (ter) {
+          const brand = ter.find((x) => x.anchor).hex;
+          parts.push(`<div style="background:${brand};color:${best(brand)};border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600">New: semantic tokens are here <span style="font-weight:400;opacity:.8">· highlight · tertiary</span></div>`);
+        }
+        return parts.length ? `<div style="display:grid;gap:8px"><div style="font-size:12px;color:${mute}">Brand accents</div>${parts.join('')}</div>` : '';
+      };
+      const bg = dark ? S('neutral', 950).hex : S('neutral', 50).hex;
+      const surf = dark ? S('neutral', 900).hex : '#ffffff';
+      // Dark-mode tinted surfaces: the 500 step at low opacity over the surface (Primer-style), not an opaque 950.
+      const tint = (k, a) => E.overlay(S(k, 500).hex, surf, a);
+      const ink = dark ? S('neutral', 50).hex : S('neutral', 900).hex;
+      const mute = dark ? S('neutral', 400).hex : S('neutral', 600).hex;
+      const line = dark ? S('neutral', 800).hex : S('neutral', 200).hex;
+      const field = dark ? S('neutral', 700).hex : S('neutral', 300).hex;
+      const ring = dark ? S('primary', 400).hex : S('primary', 500).hex;
+      const link = dark ? S('primary', 300).hex : S('primary', 700).hex;
+      const btn = (k, label, hover) => { const r = so[k]; return `<span style="${btnCss};background:${hover ? r.hover : r.fill};color:${r.text}" title="${k}-${hover ? r.hoverStep : r.fillStep} · ${r.ratio}:1">${label}</span>`; };
+      const badges = ['primary', 'secondary', 'tertiary', 'success', 'warning', 'error'].filter((k) => pal.scales[k]).map((k) => {
+        const b = dark ? [tint(k, 0.15), S(k, 300).hex, tint(k, 0.4)] : [S(k, 100).hex, S(k, 800).hex, S(k, 200).hex];
+        return `<span style="background:${b[0]};color:${b[1]};border:1px solid ${b[2]};border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600">${NAMES[k]}</span>`;
+      }).join('');
+      const al = alerts.map(([k, t, d]) => {
+        const c = dark ? { bg: tint(k, 0.12), bd: tint(k, 0.35), t: S(k, 100).hex, d: S(k, 300).hex }
+                       : { bg: S(k, 50).hex, bd: S(k, 200).hex, t: S(k, 900).hex, d: S(k, 800).hex };
+        return `<div style="display:flex;gap:10px;background:${c.bg};border:1px solid ${c.bd};border-radius:10px;padding:10px 12px">
+          <span style="flex:none;width:22px;height:22px;border-radius:50%;background:${so[k].fill};color:${so[k].text};display:grid;place-items:center;font-size:13px;font-weight:700">${icon[k]}</span>
+          <div><div style="color:${c.t};font-weight:600;font-size:14px">${t}</div><div style="color:${c.d};font-size:13px">${d}</div></div></div>`;
+      }).join('');
+      const bars = [['primary', 72], ['secondary', 48], ['tertiary', 30]].filter(([k]) => pal.scales[k])
+        .map(([k, w]) => `<div style="height:10px;border-radius:6px;background:${pal.scales[k].find((s) => s.anchor).hex};width:${w}%"></div>`).join('');
+      const notes = Object.entries(so).filter(([k]) => k !== '_tone' && k !== 'secondary' && k !== 'tertiary').map(([, r]) => r.note).filter(Boolean);
+      return `<div class="pv" style="background:${bg};color:${ink};border-radius:16px;padding:16px;border:1px solid ${line}">
+        <div class="pvhead" style="color:${mute}"><span>${dark ? 'Dark' : 'Light'} mode</span>${toggle(mode)}</div>
+        <div style="background:${surf};border:1px solid ${line};border-radius:12px;padding:16px;display:grid;gap:12px">
+          <div><div style="font:600 18px Outfit,Inter,sans-serif">Workspace settings</div><div style="color:${mute};font-size:13px">Manage your brand and billing. <a href="#top" style="color:${link}">Learn more</a></div></div>
+          <label style="font-size:13px;color:${mute}">Workspace name
+            <div style="margin-top:4px;border:1px solid ${ring};border-radius:8px;padding:8px 10px;color:${ink};box-shadow:0 0 0 3px ${ring}55">Acme Studio</div></label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${btn('primary', 'Save changes')}${btn('primary', 'Hover', true)}
+            <span style="${btnCss};border:1px solid ${field};font-weight:500">Cancel</span>${btn('error', 'Delete')}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${btn('success', 'Approve')}${btn('warning', 'Review')}${btn('info', 'Details')}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${badges}</div>
+          <div style="display:grid;gap:6px">${bars}</div>
+          <div style="display:grid;gap:8px">${al}</div>
+          ${accents()}
+        </div></div>
+        ${notes.length ? `<div class="a11y"><b>Accessibility notes, ${mode} mode</b>${notes.map((n) => `<p>${esc(n)}</p>`).join('')}</div>` : ''}`;
+    }
+    $('preview').innerHTML = `<div style="display:grid;gap:14px">${panel(false)}${panel(true)}</div>`;
+  }
+  $('preview').addEventListener('click', (e) => {
+    const v = e.target.dataset && e.target.dataset.bt;
+    if (!v) return;
+    const [mode, t] = v.split(':');
+    state.btnText[mode] = t; renderPreview(); renderCvd(); snap();
+  });
+
+  // ---------- Categories ----------
+  function renderCategories() {
+    const cs = state.categories || { count: 0 };
+    $('catSeg').innerHTML = '<span>Categories</span>' + [0, 6, 8, 10, 12].map((n) => `<button type="button" data-cat="${n}" aria-pressed="${(cs.count || 0) === n}">${n || 'Off'}</button>`).join('');
+    const cats = pal.categories || [];
+    $('catRot').disabled = $('catC').disabled = $('catBrand').disabled = !cats.length;
+    $('catBrand').checked = !!cs.fromBrand;
+    if (!cats.length) {
+      $('cats').innerHTML = `<div class="catoff">Off. Choose how many categories you need, for example 8 for chart series or tag colors.</div>`;
+      return;
+    }
+    $('catRot').value = cs.rotate || 0; $('catRotO').textContent = (cs.rotate || 0) + '°';
+    $('catC').value = cats[0].c; $('catCO').textContent = cats[0].c.toFixed(3);
+    const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    const list = cats.map((c, i) => `<div class="cat"><div class="chip" style="background:${c.scale[5].hex}"></div>
+      <div><b>${i + 1}. ${esc(cap(c.name))}</b><small>${c.key} · ${c.scale[5].hex} · ${Math.round(c.h) % 360}°</small>
+      ${c.notes.map((n) => `<div class="${n.kind === 'warn' ? 'hint' : 'good'}">${esc(n.text)}</div>`).join('')}</div></div>`).join('');
+    // Neighbour check for charts: adjacent series under each type of color vision
+    const hardPairs = [];
+    for (let i = 0; i < cats.length - 1; i++) {
+      const a = cats[i].scale[5].hex, b = cats[i + 1].scale[5].hex;
+      for (const t of ['protanopia', 'deuteranopia', 'tritanopia']) {
+        if (E.labDist(E.labOf(a, t), E.labOf(b, t)) < 0.05) { hardPairs.push(`${i + 1}–${i + 2} (${t})`); break; }
+      }
+    }
+    const chart = (dark) => {
+      const S = (c, st) => c.scale.find((x) => x.step === st);
+      const N = pal.scales.neutral;
+      const bg = dark ? N[10].hex : '#ffffff', ink = dark ? N[0].hex : N[9].hex, mute = dark ? N[4].hex : N[6].hex, line = dark ? N[8].hex : N[2].hex;
+      const vals = [82, 64, 57, 49, 41, 36, 30, 24, 19, 15, 11, 8];
+      const bars = cats.map((c, i) => `<div style="display:grid;grid-template-columns:76px minmax(0,1fr) 28px;gap:8px;align-items:center;font-size:12px">
+        <span style="color:${mute}">${esc(cap(c.name))}</span><div><div style="height:12px;border-radius:4px;background:${(dark ? S(c, 400) : S(c, 500)).hex};width:${vals[i] || 6}%"></div></div><span>${vals[i] || 6}</span></div>`).join('');
+      const tags = cats.map((c) => { const t = dark ? [E.overlay(S(c, 500).hex, bg, 0.16), S(c, 300).hex, E.overlay(S(c, 500).hex, bg, 0.4)] : [S(c, 100).hex, S(c, 800).hex, S(c, 200).hex];
+        return `<span style="background:${t[0]};color:${t[1]};border:1px solid ${t[2]};border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600">${esc(cap(c.name))}</span>`; }).join('');
+      return `<div style="background:${bg};color:${ink};border:1px solid ${line};border-radius:14px;padding:14px;display:grid;gap:8px">
+        <div style="font-size:12px;color:${mute}">${dark ? 'Dark' : 'Light'} mode · chart series (${dark ? '400' : '500'}) and tags</div>${bars}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${tags}</div></div>`;
+    };
+    $('cats').innerHTML = `<div class="catgrid"><div class="catlist">${list}
+      <p class="cvdtip">${hardPairs.length ? `Neighbors ${hardPairs.join(', ')} get hard to tell apart for some color-blind readers. In charts, add direct labels or patterns, or reorder the series.` : 'Neighboring colors stay distinguishable for all simulated types of color vision.'}</p></div>
+      <div style="display:grid;gap:12px">${chart(false)}${chart(true)}</div></div>`;
+  }
+  $('catSeg').addEventListener('click', (e) => {
+    const n = e.target.dataset && e.target.dataset.cat;
+    if (n == null) return;
+    state.categories = { ...(state.categories || {}), count: +n };
+    update(false);
+  });
+  $('catRot').addEventListener('input', () => { state.categories = { ...state.categories, rotate: +$('catRot').value }; update(false); });
+  $('catBrand').addEventListener('change', () => { state.categories = { ...state.categories, fromBrand: $('catBrand').checked }; update(false); });
+  $('catC').addEventListener('input', () => { state.categories = { ...state.categories, c: +$('catC').value }; update(false); });
+
+  // ---------- Color vision ----------
+  const CVD_MODES = [['typical', 'Typical'], ['protanopia', 'Protanopia'], ['deuteranopia', 'Deuteranopia'], ['tritanopia', 'Tritanopia'], ['grayscale', 'Grayscale']];
+  const STATUS = { distinct: 'Distinct', similar: 'Similar', hard: 'Hard to tell apart' };
+  function renderCvd() {
+    $('cvdSeg').innerHTML = '<span>Simulate color vision</span>' + CVD_MODES.map(([k, l]) => `<button type="button" data-cvd="${k}" aria-pressed="${state.cvd === k}">${l}</button>`).join('');
+    const rep = E.cvdReport(pal, 'light', state.btnText.light);
+    const hard = rep.some((r) => r.status !== 'distinct');
+    $('cvdReport').innerHTML = rep.map((r) => `<div class="cvdrow"><span class="pair"><i style="background:${r.fills[0]}"></i><i style="background:${r.fills[1]}"></i></span>
+      <span>${NAMES[r.a]} / ${NAMES[r.b]}</span><span class="st ${r.status}" title="Smallest difference: ${r.worst} with ${r.worstType}">${STATUS[r.status]}${r.status === 'distinct' ? '' : ' · ' + r.worstType}</span></div>`).join('')
+      + (hard ? `<p class="cvdtip">Some states rely on hue alone for some people (about 1 in 12 men has red–green color blindness). Never use color as the only signal: keep icons and text on alerts, badges and form errors, as the preview does.</p>` : '');
+    document.documentElement.dataset.cvd = state.cvd;
+  }
+  $('cvdSeg').addEventListener('click', (e) => { const k = e.target.dataset && e.target.dataset.cvd; if (k) { state.cvd = k; renderCvd(); snap(); } });
+  function renderBrandNotes() {
+    $('brandNotes').innerHTML = (pal.brandNotes || []).map((t) => `<div class="bnote"><b>Heads-up:</b> ${esc(t)}</div>`).join('');
+  }
+
+  // ---------- Export ----------
+  const TABS = [['tailwind', 'Tailwind v4'], ['css', 'CSS variables'], ['json', 'Tokens JSON (DTCG)']];
+  const FILES_NAME = { tailwind: 'tailwind-theme.css', css: 'tokens.css', json: 'tokens.json' };
+  let dlAvailable = () => false;
+  function exportText() {
+    return state.tab === 'json' ? E.toDTCG(pal) : state.tab === 'css' ? E.toCSS(pal) : E.toTailwind(pal);
+  }
+  function renderExport() {
+    $('tabs').innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${state.tab === k}" data-tab="${k}">${l}</button>`).join('');
+    $('code').textContent = exportText();
+    $('dlBtn').textContent = 'Download ' + FILES_NAME[state.tab];
+    $('dlBtn').hidden = !dlAvailable();
+  }
+  $('tabs').addEventListener('click', (e) => { const k = e.target.dataset.tab; if (k) { state.tab = k; renderExport(); snap(); } });
+  async function copy(text, msg) {
+    try { await navigator.clipboard.writeText(text); $('copied').textContent = msg; }
+    catch (_) {
+      const r = document.createRange(); r.selectNodeContents($('code'));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      $('copied').textContent = 'Selected — press Ctrl/⌘+C to copy.';
+    }
+    setTimeout(() => { $('copied').textContent = ''; }, 2600);
+  }
+  $('copyBtn').addEventListener('click', () => copy(exportText(), 'Copied.'));
+  // Downloads work on a normal web page; inside a sandboxed viewer (such as a Claude artifact) they're blocked,
+  // so the button only appears when the page is not framed.
+  let framed = true;
+  try { framed = window.self !== window.top; } catch (_) { framed = true; }
+  const FILES = { tailwind: ['tailwind-theme.css', 'text/css'], css: ['tokens.css', 'text/css'], json: ['tokens.json', 'application/json'] };
+  // Inside Claude, the viewer's downloads capability can save allowed types (.json yes, .css no).
+  let saver = null;
+  if (framed && window.claude && window.claude.use) {
+    window.claude.use('downloads').then((d) => { saver = d; renderExport(); }).catch(() => {});
+  }
+  dlAvailable = () => !framed || (saver && state.tab === 'json');
+  $('dlBtn').addEventListener('click', async () => {
+    const [name, type] = FILES[state.tab];
+    if (!framed) {
+      const url = URL.createObjectURL(new Blob([exportText()], { type }));
+      const a = document.createElement('a'); a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return;
+    }
+    try { await saver.save({ filename: name, data: exportText() }); $('copied').textContent = 'Saved.'; }
+    catch (err) { $('copied').textContent = err && err.code === 'declined' ? '' : 'Download isn’t available here. Use Copy instead.'; }
+    setTimeout(() => { $('copied').textContent = ''; }, 2600);
+  });
+  const B = window.__BRANDON__ || {};
+  $('ver').textContent = B.version ? 'v' + B.version : '';
+  if (B.author) $('lnkAuthor').href = B.author;
+  if (B.repo) $('lnkRepo').href = B.repo;
+  if (B.kofi) $('lnkKofi').href = B.kofi;
+  $('copySettings').addEventListener('click', () => copy(E.toSettings(pal, state.btnText), 'Settings copied — paste them to Claude to regenerate.'));
+
+  // ---------- Update loop ----------
+  function snap() { try { window.claude?.hot?.snapshot(() => state); } catch (_) {} }
+  function update(full) {
+    try { pal = E.buildPalette(state); $('brandErr').textContent = ''; }
+    catch (err) { $('brandErr').textContent = err.message; return; }
+    const brand = brandSwatch('primary');
+    document.documentElement.style.setProperty('--brand', brand.hex);
+    document.documentElement.style.setProperty('--on-brand', brand.textOn);
+    if (full) renderCards();
+    renderScales(); renderPreview(); renderCvd(); renderBrandNotes(); renderCategories(); renderExport(); snap();
+  }
+  function start(saved) {
+    if (saved && saved.brand) state = { ...state, ...saved };
+    renderBrand(); update(true);
+  }
+  const hot = window.claude?.hot;
+  hot && hot.ready ? hot.ready(start) : start(hot?.data ?? null);
+}
+</script>
+</body>
+</html>
