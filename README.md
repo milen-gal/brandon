@@ -81,7 +81,7 @@ Brandon.solidRoles(palette, 'dark'); // button fills and text per color
 
 ## Support
 
-Brandon is free and open source. If it saved you time, you can [buy me a coffee](https://ko-fi.com/YOUR-KOFI-NAME). Thank you!
+Brandon is free and open source. If it saved you time, you can [buy me a coffee](https://ko-fi.com/milengalabov). Thank you!
 
 Made by [Milen Galabov](https://milengalabov.com), designer of brands, products and the design infrastructure between them. If your team needs help turning a brand into a design system that both people and AI tools can build with, [get in touch](https://milengalabov.com).
 
